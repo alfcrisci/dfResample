@@ -19,7 +19,7 @@ importFrom(dplyr,reframe)
 importFrom(dplyr,select)
 importFrom(dplyr,summarise)
 importFrom(dplyr,ungroup)
-importFrom(dplyr, %>%)
+importFrom(dplyr,"%>%")
 importFrom(fitdistrplus,fitdist)
 importFrom(ggplot2,aes)
 importFrom(ggplot2,facet_grid)
@@ -36,5 +36,6 @@ importFrom(stats,rt)
 importFrom(stats,runif)
 importFrom(stats,sd)
 importFrom(tidyr,unnest)
+
 
 
