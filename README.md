@@ -28,13 +28,14 @@ The `dfResample` package provides advanced stratified resampling methods for dat
 
 # Install from GitHub
 
-devtools::install\_github("alfcrisci/dfResample")
+devtools::install_github("alfcrisci/dfResample")
 
 
 
 # Load package
 
 library(dfResample)
+
 
 
 
