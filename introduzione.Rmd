@@ -1,0 +1,160 @@
+---
+title: "Introduzione a dfResample - Esempi Base"
+author: "Alfonso Crisci, Stefania Truschi"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Introduzione a dfResample}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+```{r setup}
+library(dfResample)
+library(dplyr)
+
+```
+
+# Introduzione a dfResample
+
+Il pacchetto `dfResample` fornisce metodi avanzati di ricampionamento stratificato per data frame.
+
+## Installazione
+
+```r
+
+# Installa da GitHub
+# devtools::install_github("alfcrisci/dfResample")
+```
+
+## Esempi base
+
+### 1. Ricampionamento stratificato
+
+```{r}
+data(mtcars)
+
+# Ricampionamento semplice
+risultato <- campionamento_stratificato(
+  data = mtcars,
+  variable = "mpg",
+  stratifications = "cyl",
+  distribution = "normal",
+  n_per_group = 10,
+  seed = 123
+)
+
+# Dimensioni risultato
+dim(risultato)
+
+# Prime righe
+head(risultato)
+```
+
+### 2. Ricampionamento multivariato
+
+```{r}
+data(iris)
+
+# Ricampionamento di tutte le variabili numeriche
+iris_resampled <- campionamento_multivariato(
+  data = iris,
+  stratifications = "Species",
+  distribution = "normal",
+  n_per_group = 15,
+  seed = 456
+)
+
+# Struttura risultato
+str(iris_resampled)
+```
+
+### 3. Diagnostica problemi
+
+```{r}
+# Identifica potenziali problemi
+diagnostica <- diagnose_sampling_issues(
+  data = mtcars,
+  variable = "mpg",
+  stratifications = c("cyl", "gear"),
+  min_group_size = 2
+)
+
+# Mostra riepilogo problemi
+cat("Gruppi con problemi:\n")
+print(subset(diagnostica, issues != "Nessun problema"))
+```
+
+### 4. Ricampionamento avanzato
+
+```{r}
+# Ricampionamento con metodo parametrico
+avanzato <- campionamento_avanzato(
+  data = mtcars,
+  target_variables = c("mpg", "hp"),
+  stratifications = "cyl",
+  distribution = "normal",
+  method = "moment",
+  n_per_group = 8,
+  seed = 789
+)
+
+# Statistiche descrittive
+summary(avanzato$mpg)
+summary(avanzato$hp)
+```
+
+## Gestione gruppi problematici
+
+```{r}
+# Gestisci gruppi con pochi dati
+risultato_robusto <- campionamento_stratificato(
+  data = mtcars,
+  variable = "mpg",
+  stratifications = c("cyl", "gear"),
+  distribution = "normal",
+  n_per_group = 5,
+  seed = 111,
+  handle_small_groups = "global"  # Usa statistiche globali
+)
+
+cat("Osservazioni totali:", nrow(risultato_robusto), "\n")
+cat("Gruppi unici:", length(unique(interaction(risultato_robusto$cyl, risultato_robusto$gear))), "\n")
+```
+
+## Riproducibilità
+
+```{r}
+
+# Seed garantisce risultati riproducibili
+
+set1 <- campionamento_stratificato(mtcars, "mpg", "cyl", "normal", 
+                                   n_per_group = 5, seed = 42)
+set2 <- campionamento_stratificato(mtcars, "mpg", "cyl", "normal", 
+                                   n_per_group = 5, seed = 42)
+
+# I risultati dovrebbero essere identici
+identical(set1$mpg, set2$mpg)
+```
+
+## Per ulteriori informazioni
+
+Consulta la documentazione delle funzioni:
+
+```r
+?campionamento_stratificato
+?campionamento_multivariato
+?campionamento_avanzato
+?diagnose_sampling_issues
+```
+
+Sviluppato da Alfonso Crisci e Stefania Truschi.
