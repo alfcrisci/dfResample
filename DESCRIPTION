@@ -1,0 +1,27 @@
+Package: dfResample
+Type: Package
+Title: Advanced Stratified Resampling for Data Frames
+Version: 0.1.0
+Authors@R: c(
+    person("Alfonso", "Crisci", email = "alfonso.crisci@cnr.cit", role = c("aut", "cre")),
+    person("Stefania", "Truschi", email = "stefania.truschi@unifi.it", role = "aut")
+  )
+Description: Provides advanced stratified resampling methods for data frames with support for multiple probability distributions (normal, t-student, uniform). Includes multivariate sampling with correlation preservation and bootstrap techniques.
+License: GPL-3
+Encoding: UTF-8
+LazyData: true
+RoxygenNote: 7.3.3
+Imports:
+    dplyr,
+    tidyr,
+    purrr,
+    MASS,
+    fitdistrplus,
+    ggplot2,
+    moments
+Suggests:
+    testthat,
+    knitr,
+    rmarkdown,
+    covr
+VignetteBuilder: knitr
