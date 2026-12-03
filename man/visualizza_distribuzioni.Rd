@@ -11,7 +11,8 @@ visualizza_distribuzioni(
   stratifications = NULL,
   plot_type = "density",
   alpha = 0.5,
-  bins = 30
+  bins = 30,
+  scales = "fixed"
 )
 }
 \arguments{
@@ -32,6 +33,9 @@ Default is "density".}
 \item{alpha}{Transparency level for density plots (0-1). Default is 0.5.}
 
 \item{bins}{Number of bins for histogram. Default is 30.}
+
+\item{scales}{Facet scales, passed to [ggplot2::facet_wrap()]: "fixed"
+(default), "free", "free_x" or "free_y".}
 }
 \value{
 A ggplot object showing the comparison between original and resampled
@@ -42,13 +46,11 @@ Create plots comparing original and resampled distributions
 for each stratification group.
 }
 \examples{
-\dontrun{
 data(mtcars)
 resampled <- campionamento_stratificato(
   mtcars, "mpg", c("cyl", "gear"), "normal", n_per_group = 10
 )
 p <- visualizza_distribuzioni(mtcars, resampled, "mpg")
 print(p)
-}
 
 }

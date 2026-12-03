@@ -16,15 +16,14 @@ diagnose_sampling_issues(data, variable, stratifications, min_group_size = 2)
 \item{min_group_size}{Minimum group size to consider valid}
 }
 \value{
-Data frame with diagnostic information (invisibly)
+Data frame of class `dfResample_diagnostics` with one row per
+  group (invisibly); it has `print()` and `summary()` methods.
 }
 \description{
 Identifica gruppi con problemi nei dati che potrebbero causare warning durante il campionamento.
 }
 \examples{
-\dontrun{
-data(mtcars)
 diagnostics <- diagnose_sampling_issues(mtcars, "mpg", c("cyl", "gear"))
-}
+summary(diagnostics)$n_problems
 
 }

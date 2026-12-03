@@ -14,19 +14,19 @@
 #'   Default is "density".
 #' @param alpha Transparency level for density plots (0-1). Default is 0.5.
 #' @param bins Number of bins for histogram. Default is 30.
+#' @param scales Facet scales, passed to [ggplot2::facet_wrap()]: "fixed"
+#'   (default), "free", "free_x" or "free_y".
 #'
 #' @return A ggplot object showing the comparison between original and resampled
 #'   distributions, faceted by stratification groups.
 #'
 #' @examples
-#' \dontrun{
 #' data(mtcars)
 #' resampled <- campionamento_stratificato(
 #'   mtcars, "mpg", c("cyl", "gear"), "normal", n_per_group = 10
 #' )
 #' p <- visualizza_distribuzioni(mtcars, resampled, "mpg")
 #' print(p)
-#' }
 #'
 #' @export
 visualizza_distribuzioni <- function(original_data,
@@ -35,10 +35,11 @@ visualizza_distribuzioni <- function(original_data,
                                      stratifications = NULL,
                                      plot_type = "density",
                                      alpha = 0.5,
-                                     bins = 30) {
+                                     bins = 30,
+                                     scales = "fixed") {
 
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
-    stop("Il pacchetto ggplot2 è necessario per questa funzione.")
+    stop("Serve il pacchetto ggplot2.")
   }
 
   # Determina la variabile da visualizzare
@@ -87,102 +88,40 @@ visualizza_distribuzioni <- function(original_data,
   }
 
   # Prepara i dati per la visualizzazione
-  original_plot_data <- original_data %>%
-    dplyr::select(dplyr::all_of(c(variable, stratifications))) %>%
-    dplyr::mutate(dataset = "Originale")
-
-  resampled_plot_data <- resampled_data %>%
-    dplyr::select(dplyr::all_of(c(variable, stratifications))) %>%
-    dplyr::mutate(dataset = "Resampled")
-
-  plot_data <- dplyr::bind_rows(original_plot_data, resampled_plot_data)
-
-  # Rimuovi NA dalla variabile di interesse
-  plot_data <- plot_data %>%
-    dplyr::filter(!is.na(.data[[variable]]))
-
-  # Crea il plot base
-  if (plot_type == "boxplot") {
-    p <- ggplot2::ggplot(plot_data,
-                         ggplot2::aes(x = dataset,
-                                      y = .data[[variable]],
-                                      fill = dataset)) +
-      ggplot2::geom_boxplot(alpha = alpha, na.rm = TRUE)
-    
-    # Aggiungi facet se ci sono stratificazioni
-    if (!is.null(stratifications) && length(stratifications) > 0) {
-      if (length(stratifications) == 1) {
-        p <- p + ggplot2::facet_wrap(stats::as.formula(paste("~", stratifications[1])))
-      } else {
-        # Per più stratificazioni, combina in una colonna
-        plot_data <- plot_data %>%
-          dplyr::mutate(strat_group = apply(
-            dplyr::across(dplyr::all_of(stratifications)),
-            1, paste, collapse = " | "))
-        p <- ggplot2::ggplot(plot_data,
-                             ggplot2::aes(x = dataset,
-                                          y = .data[[variable]],
-                                          fill = dataset)) +
-          ggplot2::geom_boxplot(alpha = alpha, na.rm = TRUE) +
-          ggplot2::facet_wrap(~strat_group)
-      }
-    }
-    
-  } else if (plot_type == "density") {
-    p <- ggplot2::ggplot(plot_data, 
-                         ggplot2::aes(x = .data[[variable]], 
-                                      fill = dataset,
-                                      color = dataset)) +
-      ggplot2::geom_density(alpha = alpha, na.rm = TRUE)
-    
-    # Aggiungi facet se ci sono stratificazioni
-    if (!is.null(stratifications) && length(stratifications) > 0) {
-      if (length(stratifications) == 1) {
-        p <- p + ggplot2::facet_wrap(stats::as.formula(paste("~", stratifications[1])))
-      } else {
-        # Per più stratificazioni, combina in una colonna
-        plot_data <- plot_data %>%
-          dplyr::mutate(strat_group = apply(
-            dplyr::across(dplyr::all_of(stratifications)),
-            1, paste, collapse = " | "))
-        p <- ggplot2::ggplot(plot_data,
-                             ggplot2::aes(x = .data[[variable]], 
-                                          fill = dataset,
-                                          color = dataset)) +
-          ggplot2::geom_density(alpha = alpha, na.rm = TRUE) +
-          ggplot2::facet_wrap(~strat_group)
-      }
-    }
-    
-  } else if (plot_type == "histogram") {
-    p <- ggplot2::ggplot(plot_data, 
-                         ggplot2::aes(x = .data[[variable]], 
-                                      fill = dataset)) +
-      ggplot2::geom_histogram(alpha = alpha, bins = bins, 
-                             position = "identity", na.rm = TRUE)
-    
-    # Aggiungi facet se ci sono stratificazioni
-    if (!is.null(stratifications) && length(stratifications) > 0) {
-      if (length(stratifications) == 1) {
-        p <- p + ggplot2::facet_wrap(stats::as.formula(paste("~", stratifications[1])))
-      } else {
-        # Per più stratificazioni, combina in una colonna
-        plot_data <- plot_data %>%
-          dplyr::mutate(strat_group = apply(
-            dplyr::across(dplyr::all_of(stratifications)),
-            1, paste, collapse = " | "))
-        p <- ggplot2::ggplot(plot_data,
-                             ggplot2::aes(x = .data[[variable]], 
-                                          fill = dataset)) +
-          ggplot2::geom_histogram(alpha = alpha, bins = bins, 
-                                 position = "identity", na.rm = TRUE) +
-          ggplot2::facet_wrap(~strat_group)
-      }
-    }
-    
-  } else {
-    stop("Tipo di plot non supportato. Usare: 'density', 'histogram', o 'boxplot'.")
+  keep <- c(variable, stratifications)
+  plot_data <- rbind(
+    data.frame(original_data[, keep, drop = FALSE], dataset = "Originale"),
+    data.frame(resampled_data[, keep, drop = FALSE], dataset = "Resampled"))
+  plot_data <- plot_data[!is.na(plot_data[[variable]]), , drop = FALSE]
+  plot_data$value <- plot_data[[variable]]
+  has_strata <- length(stratifications) > 0
+  if (has_strata) {
+    plot_data$strat_group <- do.call(paste, c(lapply(plot_data[stratifications], as.character),
+                                              sep = " | "))
   }
+
+  if (plot_type == "density") {
+    # a density needs at least two values per panel and dataset
+    cell <- paste(if (has_strata) plot_data$strat_group else "", plot_data$dataset)
+    few <- stats::ave(plot_data$value, cell, FUN = length) < 2
+    if (any(few)) {
+      message("Esclusi dal grafico ", length(unique(cell[few])),
+              " gruppi con meno di due valori (densita' non calcolabile).")
+      plot_data <- plot_data[!few, , drop = FALSE]
+    }
+  }
+
+  p <- switch(plot_type,
+    boxplot = ggplot2::ggplot(plot_data, ggplot2::aes(x = .data$dataset, y = .data$value,
+                                                      fill = .data$dataset)) +
+      ggplot2::geom_boxplot(alpha = alpha, na.rm = TRUE),
+    density = ggplot2::ggplot(plot_data, ggplot2::aes(x = .data$value, fill = .data$dataset,
+                                                      color = .data$dataset)) +
+      ggplot2::geom_density(alpha = alpha, na.rm = TRUE),
+    histogram = ggplot2::ggplot(plot_data, ggplot2::aes(x = .data$value, fill = .data$dataset)) +
+      ggplot2::geom_histogram(alpha = alpha, bins = bins, position = "identity", na.rm = TRUE),
+    stop("Tipo di plot non supportato. Usare: 'density', 'histogram', o 'boxplot'.", call. = FALSE))
+  if (has_strata) p <- p + ggplot2::facet_wrap(~strat_group, scales = scales)
 
   # Personalizza il plot
   p <- p +
@@ -190,7 +129,7 @@ visualizza_distribuzioni <- function(original_data,
       title = paste("Confronto distribuzioni:", variable),
       subtitle = "Originale vs Resampled",
       x = variable,
-      y = if (plot_type == "density") "Densità" else if (plot_type == "histogram") "Frequenza" else variable,
+      y = if (plot_type == "density") "Densit\u00e0" else if (plot_type == "histogram") "Frequenza" else variable,
       fill = "Dataset",
       color = "Dataset"
     ) +

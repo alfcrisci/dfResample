@@ -5,6 +5,5 @@
 \title{Utility Functions for dfResample Package}
 \description{
 Internal utility functions used by the main resampling functions.
-These functions are not exported but used internally.
 }
 \keyword{internal}

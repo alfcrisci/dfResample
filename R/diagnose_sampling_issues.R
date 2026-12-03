@@ -6,13 +6,12 @@
 #' @param variable Variable to analyze
 #' @param stratifications Stratification variables
 #' @param min_group_size Minimum group size to consider valid
-#' @return Data frame with diagnostic information (invisibly)
+#' @return Data frame of class `dfResample_diagnostics` with one row per
+#'   group (invisibly); it has `print()` and `summary()` methods.
 #'
 #' @examples
-#' \dontrun{
-#' data(mtcars)
 #' diagnostics <- diagnose_sampling_issues(mtcars, "mpg", c("cyl", "gear"))
-#' }
+#' summary(diagnostics)$n_problems
 #'
 #' @export
 diagnose_sampling_issues <- function(data, variable, stratifications, min_group_size = 2) {
@@ -31,38 +30,30 @@ diagnose_sampling_issues <- function(data, variable, stratifications, min_group_
     }
   }
 
-  # Analizza ogni gruppo usando REFRAME
-  diagnostics <- data %>%
-    dplyr::group_by(dplyr::across(dplyr::all_of(stratifications))) %>%
-    dplyr::reframe(
-      n_total = dplyr::n(),
-      n_non_na = sum(!is.na(.data[[variable]])),
-      mean_val = mean(.data[[variable]], na.rm = TRUE),
-      sd_val = stats::sd(.data[[variable]], na.rm = TRUE),
-      min_val = min(.data[[variable]], na.rm = TRUE),
-      max_val = max(.data[[variable]], na.rm = TRUE),
-      .groups = 'drop'
-    ) %>%
-    dplyr::distinct() %>%
-    dplyr::mutate(
-      zero_sd = sd_val == 0 | is.na(sd_val),
-      insufficient_data = n_non_na < min_group_size,
-      min_eq_max = min_val == max_val & n_non_na > 0,
-      issues = dplyr::case_when(
-        insufficient_data & n_non_na == 0 ~ "Solo valori NA",
-        insufficient_data ~ paste("Dati insufficienti (n =", n_non_na, ")"),
-        zero_sd ~ "Deviazione standard zero o NA",
-        min_eq_max ~ "min == max (problema per uniforme)",
-        TRUE ~ "Nessun problema"
-      ),
-      recommendation = dplyr::case_when(
-        insufficient_data & n_non_na == 0 ~ "Gruppo senza dati validi",
-        insufficient_data ~ "Aumenta min_group_size o usa handle_small_groups = 'global'/'pool'",
-        zero_sd ~ "Usa min_sd nei parametri o cambia distribuzione",
-        min_eq_max ~ "Usa distribuzione normale invece di uniforme",
-        TRUE ~ "OK"
-      )
-    )
+  # Statistiche per gruppo (gruppi con soli NA senza warning)
+  gr <- .make_groups(data, stratifications)
+  st <- t(vapply(gr$rows, function(r) {
+    x <- data[[variable]][r]; x <- x[!is.na(x)]
+    c(length(r), length(x),
+      if (length(x)) c(mean(x), if (length(x) > 1) stats::sd(x) else NA, min(x), max(x))
+      else rep(NA_real_, 4))
+  }, numeric(6)))
+  diagnostics <- cbind(gr$keys, data.frame(n_total = as.integer(st[, 1]), n_non_na = as.integer(st[, 2]),
+                                           mean_val = st[, 3], sd_val = st[, 4],
+                                           min_val = st[, 5], max_val = st[, 6]))
+  diagnostics$zero_sd <- is.na(diagnostics$sd_val) | diagnostics$sd_val == 0
+  diagnostics$insufficient_data <- diagnostics$n_non_na < min_group_size
+  diagnostics$min_eq_max <- !is.na(diagnostics$min_val) & diagnostics$min_val == diagnostics$max_val
+  diagnostics$issues <- with(diagnostics, ifelse(
+    insufficient_data & n_non_na == 0, "Solo valori NA",
+    ifelse(insufficient_data, paste0("Dati insufficienti (n = ", n_non_na, ")"),
+           ifelse(zero_sd, "Deviazione standard zero o NA",
+                  ifelse(min_eq_max, "min == max (problema per uniforme)", "Nessun problema")))))
+  diagnostics$recommendation <- with(diagnostics, ifelse(
+    insufficient_data & n_non_na == 0, "Gruppo senza dati validi",
+    ifelse(insufficient_data, "Aumenta min_group_size o usa handle_small_groups = 'global'/'pool'",
+           ifelse(zero_sd, "Usa min_sd nei parametri o cambia distribuzione",
+                  ifelse(min_eq_max, "Usa distribuzione normale invece di uniforme", "OK")))))
 
   # Riepilogo
   cat("=== DIAGNOSTICA PROBLEMI CAMPIONAMENTO ===\n")
@@ -71,25 +62,17 @@ diagnose_sampling_issues <- function(data, variable, stratifications, min_group_
   cat(sprintf("Minimo osservazioni per gruppo: %d\n", min_group_size))
   cat(sprintf("Numero gruppi totali: %d\n", nrow(diagnostics)))
 
-  problem_groups <- diagnostics %>%
-    dplyr::filter(issues != "Nessun problema")
+  problem_groups <- diagnostics[diagnostics$issues != "Nessun problema", , drop = FALSE]
 
   if (nrow(problem_groups) > 0) {
     cat(sprintf("\nGRUPPI CON PROBLEMI (%d):\n", nrow(problem_groups)))
     
     # Mostra i gruppi problematici in formato tabellare
-    problem_display <- problem_groups %>%
-      dplyr::select(dplyr::all_of(stratifications), 
-                    n_total, n_non_na, issues, recommendation)
-    
-    print(problem_display)
+    print(problem_groups[, c(stratifications, "n_total", "n_non_na", "issues",
+                             "recommendation")], row.names = FALSE)
     
     cat("\nRIEPILOGO PROBLEMI:\n")
-    issue_summary <- problem_groups %>%
-      dplyr::count(issues) %>%
-      dplyr::arrange(dplyr::desc(n))
-    
-    print(issue_summary)
+    print(sort(table(problem_groups$issues), decreasing = TRUE))
     
     # Suggerimenti generali
     cat("\nSUGGERIMENTI:\n")
@@ -111,12 +94,13 @@ diagnose_sampling_issues <- function(data, variable, stratifications, min_group_
       cat("- Considera di rimuovere questi gruppi o usarli solo con handle_small_groups\n")
     }
   } else {
-    cat("\n✅ Nessun problema rilevato in nessun gruppo.\n")
+    cat("\nNessun problema rilevato in nessun gruppo.\n")
     cat("I dati sono adatti per il campionamento stratificato.\n")
   }
 
   cat("========================================\n")
 
+  class(diagnostics) <- c("dfResample_diagnostics", "data.frame")
   return(invisible(diagnostics))
 }
 

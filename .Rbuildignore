@@ -1,2 +1,5 @@
 ^dfResample\.Rproj$
 ^\.Rproj\.user$
+^man/figures/logo\.svg$
+^README\.md$
+^NEWS\.md$

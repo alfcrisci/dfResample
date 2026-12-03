@@ -1,4 +1,38 @@
 #' Stratified Resampling with Custom Distributions
+#'
+#' For every group defined by the stratification variables, estimates the
+#' parameters of a distribution from the observed values of `variable` and
+#' draws `n_per_group` new values from it.
+#'
+#' @param data A data frame.
+#' @param variable Name of the numeric variable to resample.
+#' @param stratifications Character vector of column names defining the
+#'   groups. Missing values form a group of their own.
+#' @param distribution One of `"normal"`, `"t-student"`, `"uniform"`.
+#'   Normal: mean and standard deviation of the group. Student t: same mean
+#'   and standard deviation, with `params$df` degrees of freedom (default 5);
+#'   the scale is set so that the sampled values keep the observed standard
+#'   deviation. Uniform: between the group minimum and maximum.
+#' @param params List of options: `df` (degrees of freedom of the t, default
+#'   5), `min_sd` (standard deviation used when the group has zero variance,
+#'   default 0.01).
+#' @param n_per_group Number of values drawn per group (default 20).
+#' @param seed Random seed (default `NULL`).
+#' @param proportional If `TRUE` the total `n_per_group * number of groups`
+#'   is shared among groups in proportion to their size (largest remainder
+#'   method, at least one value per group).
+#' @param min_group_size Minimum number of non-missing values needed to
+#'   estimate the parameters of a group (default 2).
+#' @param handle_small_groups What to do with smaller groups: `"skip"`
+#'   (drop them), `"pool"` or `"global"` (use the parameters estimated on the
+#'   whole variable).
+#' @return A data frame with the resampled `variable` and the stratification
+#'   columns, ordered by group; attribute `sampling_info` describes the call.
+#' @examples
+#' res <- campionamento_stratificato(mtcars, "mpg", c("cyl", "am"),
+#'                                   distribution = "normal", n_per_group = 10,
+#'                                   seed = 1)
+#' head(res)
 #' @export
 campionamento_stratificato <- function(data,
                                        variable,
@@ -10,187 +44,41 @@ campionamento_stratificato <- function(data,
                                        proportional = FALSE,
                                        min_group_size = 2,
                                        handle_small_groups = "skip") {
-  
-  # Validazione input
   .validate_inputs(data, variable, stratifications, distribution, n_per_group)
-  
-  # Validazione handle_small_groups
-  valid_handling <- c("skip", "pool", "global")
-  if (!handle_small_groups %in% valid_handling) {
-    stop("handle_small_groups deve essere: ", paste(valid_handling, collapse = ", "))
+  .check_choice(handle_small_groups, c("skip", "pool", "global"), "handle_small_groups")
+  if (!is.null(seed)) set.seed(seed)
+  df <- if (is.null(params$df)) 5 else params$df
+  min_sd <- if (is.null(params$min_sd)) 0.01 else params$min_sd
+
+  all_values <- data[[variable]][!is.na(data[[variable]])]
+  global_par <- if (length(all_values) >= min_group_size)
+    .moment_params(all_values, distribution, df, min_sd) else NULL
+
+  gr <- .make_groups(data, stratifications)
+  sizes <- .sizes_for_groups(gr, n_per_group, proportional)
+  out <- vector("list", length(gr$rows))
+  for (i in seq_along(gr$rows)) {
+    x <- data[[variable]][gr$rows[[i]]]
+    x <- x[!is.na(x)]
+    par <- if (length(x) >= min_group_size) {
+      .moment_params(x, distribution, df, min_sd)
+    } else if (handle_small_groups != "skip") global_par else NULL
+    if (is.null(par)) next
+    res <- gr$keys[rep(i, sizes[i]), , drop = FALSE]
+    res[[variable]] <- .draw(sizes[i], distribution, par)
+    out[[i]] <- res[, c(variable, stratifications), drop = FALSE]
   }
-  
-  # Imposta seed se specificato
-  if (!is.null(seed)) {
-    set.seed(seed)
+  result <- do.call(rbind, out)
+  if (is.null(result)) {
+    warning("Nessun gruppo con abbastanza osservazioni.", call. = FALSE)
+    result <- data[0, c(variable, stratifications), drop = FALSE]
   }
-  
-  # Calcola statistiche globali se necessario
-  global_stats <- NULL
-  if (handle_small_groups == "global") {
-    global_stats <- list(
-      mean = mean(data[[variable]], na.rm = TRUE),
-      sd = sd(data[[variable]], na.rm = TRUE),
-      min = min(data[[variable]], na.rm = TRUE),
-      max = max(data[[variable]], na.rm = TRUE)
-    )
-    if (global_stats$sd == 0 || is.na(global_stats$sd)) global_stats$sd <- 0.01
-  }
-  
-  # Funzione semplificata per campionamento
-  .simple_sample <- function(values, n, dist, pars, group_id) {
-    clean_values <- values[!is.na(values)]
-    
-    if (length(clean_values) < min_group_size) {
-      # Gestione gruppi piccoli
-      if (handle_small_groups == "skip") {
-        return(rep(NA_real_, n))
-      } else if (handle_small_groups == "pool") {
-        clean_values <- data[[variable]][!is.na(data[[variable]])]
-        if (length(clean_values) < min_group_size) {
-          return(rep(NA_real_, n))
-        }
-      } else if (handle_small_groups == "global" && !is.null(global_stats)) {
-        # Usa statistiche globali
-        if (dist == "normal" || dist == "t-student") {
-          clean_values <- stats::rnorm(100, mean = global_stats$mean, sd = global_stats$sd)
-        } else if (dist == "uniform") {
-          clean_values <- stats::runif(100, min = global_stats$min, max = global_stats$max)
-        }
-      }
-    }
-    
-    if (length(clean_values) == 0) {
-      return(rep(NA_real_, n))
-    }
-    
-    mean_val <- mean(clean_values)
-    sd_val <- sd(clean_values)
-    min_val <- min(clean_values)
-    max_val <- max(clean_values)
-    
-    # Gestisci sd zero
-    if (sd_val == 0 || is.na(sd_val)) {
-      sd_val <- ifelse(!is.null(pars$min_sd), pars$min_sd, 0.01)
-    }
-    
-    # Gestisci min == max per uniforme
-    if (dist == "uniform" && min_val == max_val) {
-      min_val <- min_val - sd_val
-      max_val <- max_val + sd_val
-    }
-    
-    # Campiona
-    switch(dist,
-           "normal" = stats::rnorm(n, mean = mean_val, sd = sd_val),
-           "t-student" = {
-             df <- ifelse(!is.null(pars$df), pars$df, 5)
-             stats::rt(n, df = df) * sd_val + mean_val
-           },
-           "uniform" = stats::runif(n, min = min_val, max = max_val)
-    )
-  }
-  
-  # Calcola dimensioni proporzionali (semplificato)
-  if (proportional) {
-    # Calcola proporzioni semplici
-    group_props <- data %>%
-      dplyr::group_by(dplyr::across(dplyr::all_of(stratifications))) %>%
-      dplyr::summarise(n_obs = dplyr::n(), .groups = 'drop') %>%
-      dplyr::mutate(prop = n_obs / sum(n_obs),
-                    n_samples = ceiling(prop * n_per_group * nrow(.)))
-    
-    # Assicurati che la somma sia corretta
-    while (sum(group_props$n_samples) > n_per_group * nrow(group_props) && 
-           any(group_props$n_samples > 1)) {
-      idx <- which.max(group_props$n_samples)
-      group_props$n_samples[idx] <- group_props$n_samples[idx] - 1
-    }
-  }
-  
-  # Esegui campionamento per ogni gruppo
-  result_list <- list()
-  
-  # Ottieni tutti i gruppi unici
-  unique_groups <- data %>%
-    dplyr::distinct(dplyr::across(dplyr::all_of(stratifications)))
-  
-  for (i in 1:nrow(unique_groups)) {
-    group_row <- unique_groups[i, , drop = FALSE]
-    
-    # Filtra i dati per questo gruppo
-    group_data <- data
-    for (strat in stratifications) {
-      group_data <- group_data[group_data[[strat]] == group_row[[strat]][1], ]
-    }
-    
-    # Calcola n per questo gruppo
-    if (proportional) {
-      # Trova il numero di campioni per questo gruppo
-      n_for_group <- n_per_group  # default
-      if (!is.null(group_props)) {
-        match_idx <- sapply(stratifications, function(s) {
-          group_props[[s]] == group_row[[s]][1]
-        })
-        if (is.matrix(match_idx)) {
-          match_idx <- apply(match_idx, 1, all)
-        }
-        if (any(match_idx)) {
-          n_for_group <- group_props$n_samples[which(match_idx)[1]]
-        }
-      }
-    } else {
-      n_for_group <- n_per_group
-    }
-    
-    # Campiona
-    sampled_values <- .simple_sample(
-      group_data[[variable]],
-      n = n_for_group,
-      dist = distribution,
-      pars = params,
-      group_id = paste(group_row[1, ], collapse = "_")
-    )
-    
-    # Crea dataframe per questo gruppo
-    group_result <- data.frame(
-      sampled_values = sampled_values
-    )
-    colnames(group_result) <- variable
-    
-    # Aggiungi variabili di stratificazione
-    for (strat in stratifications) {
-      group_result[[strat]] <- group_row[[strat]][1]
-    }
-    
-    result_list[[i]] <- group_result
-  }
-  
-  # Combina tutti i risultati
-  result <- dplyr::bind_rows(result_list)
-  
-  # Rimuovi NA se skip
-  if (handle_small_groups == "skip") {
-    result <- result[!is.na(result[[variable]]), ]
-  }
-  
-  # Ordina per variabili di stratificazione
-  result <- result %>%
-    dplyr::arrange(dplyr::across(dplyr::all_of(stratifications)))
-  
-  # Aggiungi attributi
+  rownames(result) <- NULL
   attr(result, "sampling_info") <- list(
-    variable = variable,
-    stratifications = stratifications,
-    distribution = distribution,
-    params = params,
-    n_per_group = n_per_group,
-    proportional = proportional,
-    min_group_size = min_group_size,
-    handle_small_groups = handle_small_groups,
-    seed = seed,
-    timestamp = Sys.time()
-  )
-  
-  return(result)
+    variable = variable, stratifications = stratifications,
+    distribution = distribution, params = params, n_per_group = n_per_group,
+    proportional = proportional, min_group_size = min_group_size,
+    handle_small_groups = handle_small_groups, seed = seed,
+    timestamp = Sys.time())
+  result
 }

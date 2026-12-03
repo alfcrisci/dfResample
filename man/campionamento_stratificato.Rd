@@ -17,6 +17,51 @@ campionamento_stratificato(
   handle_small_groups = "skip"
 )
 }
+\arguments{
+\item{data}{A data frame.}
+
+\item{variable}{Name of the numeric variable to resample.}
+
+\item{stratifications}{Character vector of column names defining the
+groups. Missing values form a group of their own.}
+
+\item{distribution}{One of `"normal"`, `"t-student"`, `"uniform"`.
+Normal: mean and standard deviation of the group. Student t: same mean
+and standard deviation, with `params$df` degrees of freedom (default 5);
+the scale is set so that the sampled values keep the observed standard
+deviation. Uniform: between the group minimum and maximum.}
+
+\item{params}{List of options: `df` (degrees of freedom of the t, default
+5), `min_sd` (standard deviation used when the group has zero variance,
+default 0.01).}
+
+\item{n_per_group}{Number of values drawn per group (default 20).}
+
+\item{seed}{Random seed (default `NULL`).}
+
+\item{proportional}{If `TRUE` the total `n_per_group * number of groups`
+is shared among groups in proportion to their size (largest remainder
+method, at least one value per group).}
+
+\item{min_group_size}{Minimum number of non-missing values needed to
+estimate the parameters of a group (default 2).}
+
+\item{handle_small_groups}{What to do with smaller groups: `"skip"`
+(drop them), `"pool"` or `"global"` (use the parameters estimated on the
+whole variable).}
+}
+\value{
+A data frame with the resampled `variable` and the stratification
+  columns, ordered by group; attribute `sampling_info` describes the call.
+}
 \description{
-Stratified Resampling with Custom Distributions
+For every group defined by the stratification variables, estimates the
+parameters of a distribution from the observed values of `variable` and
+draws `n_per_group` new values from it.
+}
+\examples{
+res <- campionamento_stratificato(mtcars, "mpg", c("cyl", "am"),
+                                  distribution = "normal", n_per_group = 10,
+                                  seed = 1)
+head(res)
 }

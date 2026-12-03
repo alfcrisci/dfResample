@@ -14,9 +14,62 @@ campionamento_avanzato(
   seed = NULL,
   return_fits = FALSE,
   min_group_size = 2,
-  handle_small_groups = "skip"
+  handle_small_groups = "skip",
+  df = 5
 )
 }
+\arguments{
+\item{data}{A data frame.}
+
+\item{target_variables}{Names of the numeric variables to resample;
+default all numeric variables except the stratification ones.}
+
+\item{stratifications}{Character vector of column names defining the groups.}
+
+\item{distribution}{One of `"normal"`, `"t-student"`, `"uniform"`.}
+
+\item{method}{One of `"moment"` (default), `"parametric"`, `"bootstrap"`.}
+
+\item{n_per_group}{Number of values drawn per group (default 20).}
+
+\item{seed}{Random seed (default `NULL`).}
+
+\item{return_fits}{If `TRUE` returns a list with the samples and the
+fitted parameters of every group and variable.}
+
+\item{min_group_size}{Minimum number of non-missing values in a group
+(default 2).}
+
+\item{handle_small_groups}{`"skip"` (values set to `NA`), `"pool"` or
+`"global"` (use all the values of the variable).}
+
+\item{df}{Degrees of freedom of the Student t for method `"moment"`
+(default 5).}
+}
+\value{
+A data frame (or, with `return_fits = TRUE`, an object of class
+  `dfResample_result`: list with `samples`, `fits`, `sampling_info`).
+}
 \description{
-Advanced Stratified Resampling with Multiple Options
+Resamples one or more numeric variables within each stratification group,
+variable by variable, with three methods:
+\describe{
+  \item{`"moment"`}{parameters by the method of moments (mean and standard
+    deviation; min and max for the uniform). For the Student t the degrees
+    of freedom are `df` and the scale keeps the observed standard
+    deviation.}
+  \item{`"parametric"`}{maximum-likelihood fit with [MASS::fitdistr()]:
+    normal (mean, sd), Student t (location, scale and degrees of
+    freedom all estimated), uniform (min, max). If the fit fails the
+    method of moments is used with a warning.}
+  \item{`"bootstrap"`}{resampling of the observed values with
+    replacement (`distribution` is ignored).}
+}
+}
+\examples{
+res <- campionamento_avanzato(mtcars, c("mpg", "hp"), "cyl",
+                              distribution = "t-student",
+                              method = "parametric", return_fits = TRUE,
+                              seed = 1)
+res$fits[["4"]]$mpg
 }

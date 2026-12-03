@@ -11,9 +11,54 @@ campionamento_multivariato(
   n_per_group = 20,
   preserve_correlation = TRUE,
   seed = NULL,
-  min_group_size = 2
+  min_group_size = 2,
+  df = 5
 )
 }
+\arguments{
+\item{data}{A data frame.}
+
+\item{stratifications}{Character vector of column names defining the groups.}
+
+\item{distribution}{One of `"normal"`, `"t-student"`, `"uniform"`.}
+
+\item{n_per_group}{Number of rows drawn per group (default 20).}
+
+\item{preserve_correlation}{Logical, keep the correlation between the
+numeric variables (default `TRUE`).}
+
+\item{seed}{Random seed (default `NULL`).}
+
+\item{min_group_size}{Minimum number of non-missing values needed to
+sample a variable in a group (default 2); otherwise `NA`.}
+
+\item{df}{Degrees of freedom of the Student t (default 5).}
+}
+\value{
+A data frame with the numeric variables and the stratification
+  columns; attribute `sampling_info`.
+}
 \description{
-Multivariate Stratified Resampling
+Resamples all the numeric variables of `data` within each stratification
+group, optionally keeping the correlation between them.
+}
+\details{
+With `preserve_correlation = TRUE` the values are drawn jointly:
+\itemize{
+  \item `"normal"`: multivariate normal with the group mean vector and
+    covariance matrix;
+  \item `"t-student"`: multivariate t with `df` degrees of freedom, scaled
+    to have the group covariance matrix;
+  \item `"uniform"`: Gaussian copula with the group correlation matrix,
+    each margin uniform between the group minimum and maximum.
+}
+Groups with fewer complete rows than `min_group_size` (or than the number
+of variables + 1, needed for a covariance matrix) are sampled variable by
+variable.
+}
+\examples{
+res <- campionamento_multivariato(mtcars[, c("mpg", "hp", "wt", "am")], "am",
+                                  n_per_group = 200, seed = 1)
+cor(res$mpg[res$am == 0], res$hp[res$am == 0])
+cor(mtcars$mpg[mtcars$am == 0], mtcars$hp[mtcars$am == 0])
 }

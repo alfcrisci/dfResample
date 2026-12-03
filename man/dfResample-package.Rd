@@ -6,39 +6,28 @@
 \alias{dfResample-package}
 \title{dfResample: Advanced Stratified Resampling for Data Frames}
 \description{
-The dfResample package provides advanced stratified resampling methods
-for data frames with support for multiple probability distributions
-(normal, t-student, uniform). It includes multivariate sampling with
-correlation preservation and bootstrap techniques.
+The dfResample package provides stratified resampling methods for data
+frames with several probability distributions (normal, Student t,
+uniform), multivariate sampling that keeps the correlation between
+variables, maximum-likelihood fitting and bootstrap.
 }
 \section{Main Functions}{
 
 \itemize{
-  \item \code{\link{campionamento_stratificato}}: Stratified resampling of a single variable
-  \item \code{\link{campionamento_multivariato}}: Multivariate stratified resampling
-  \item \code{\link{campionamento_avanzato}}: Advanced resampling with parametric fitting
-  \item \code{\link{visualizza_distribuzioni}}: Visualization of original vs resampled distributions
-  \item \code{\link{diagnose_sampling_issues}}: Diagnose potential sampling issues
-}
-}
-
-\section{Authors}{
-
-\itemize{
-  \item Alfonso Crisci
-  \item Stefania Truschi
+  \item \code{\link{campionamento_stratificato}}: stratified resampling of a single variable
+  \item \code{\link{campionamento_multivariato}}: multivariate stratified resampling
+  \item \code{\link{campionamento_avanzato}}: moments, maximum likelihood or bootstrap
+  \item \code{\link{campionamento_stratificato_semplice}}, \code{\link{bootstrap_stratificato}}: stratified bootstrap of rows
+  \item \code{\link{visualizza_distribuzioni}}: original vs resampled distributions
+  \item \code{\link{diagnose_sampling_issues}}: groups that cannot be resampled well
 }
 }
 
 \seealso{
-Useful links:
-\itemize{
-  \item \url{https://github.com/your-username/dfResample}
-  \item Report bugs at \url{https://github.com/your-username/dfResample/issues}
-}
+\url{https://github.com/alfcrisci/dfResample}
 }
 \author{
-\strong{Maintainer}: Alfonso Crisci \email{alfonso.crisci@cnr.cit}
+\strong{Maintainer}: Alfonso Crisci \email{alfonso.crisci@cnr.it}
 
 Authors:
 \itemize{

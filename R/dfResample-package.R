@@ -1,41 +1,25 @@
 #' dfResample: Advanced Stratified Resampling for Data Frames
 #'
-#' The dfResample package provides advanced stratified resampling methods
-#' for data frames with support for multiple probability distributions
-#' (normal, t-student, uniform). It includes multivariate sampling with
-#' correlation preservation and bootstrap techniques.
+#' The dfResample package provides stratified resampling methods for data
+#' frames with several probability distributions (normal, Student t,
+#' uniform), multivariate sampling that keeps the correlation between
+#' variables, maximum-likelihood fitting and bootstrap.
 #'
 #' @section Main Functions:
 #' \itemize{
-#'   \item \code{\link{campionamento_stratificato}}: Stratified resampling of a single variable
-#'   \item \code{\link{campionamento_multivariato}}: Multivariate stratified resampling
-#'   \item \code{\link{campionamento_avanzato}}: Advanced resampling with parametric fitting
-#'   \item \code{\link{visualizza_distribuzioni}}: Visualization of original vs resampled distributions
-#'   \item \code{\link{diagnose_sampling_issues}}: Diagnose potential sampling issues
+#'   \item \code{\link{campionamento_stratificato}}: stratified resampling of a single variable
+#'   \item \code{\link{campionamento_multivariato}}: multivariate stratified resampling
+#'   \item \code{\link{campionamento_avanzato}}: moments, maximum likelihood or bootstrap
+#'   \item \code{\link{campionamento_stratificato_semplice}}, \code{\link{bootstrap_stratificato}}: stratified bootstrap of rows
+#'   \item \code{\link{visualizza_distribuzioni}}: original vs resampled distributions
+#'   \item \code{\link{diagnose_sampling_issues}}: groups that cannot be resampled well
 #' }
 #'
-#' @section Authors:
-#' \itemize{
-#'   \item Alfonso Crisci
-#'   \item Stefania Truschi
-#' }
-#'
-#' @seealso
-#' Useful links:
-#' \itemize{
-#'   \item \url{https://github.com/your-username/dfResample}
-#'   \item Report bugs at \url{https://github.com/your-username/dfResample/issues}
-#' }
-#'
+#' @seealso \url{https://github.com/alfcrisci/dfResample}
 #' @keywords internal
 "_PACKAGE"
 
-#' @importFrom dplyr across all_of group_by group_modify mutate select summarise ungroup reframe
-#' @importFrom tidyr unnest
-#' @importFrom purrr map
-#' @importFrom MASS mvrnorm
-#' @importFrom ggplot2 aes facet_grid geom_density ggplot labs theme_minimal
+#' @importFrom rlang .data
+#' @importFrom MASS mvrnorm fitdistr
 #' @importFrom stats complete.cases median rnorm rt runif sd
-#' @importFrom moments kurtosis
-#' @importFrom fitdistrplus fitdist
 NULL
