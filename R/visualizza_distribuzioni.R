@@ -96,8 +96,11 @@ visualizza_distribuzioni <- function(original_data,
   plot_data$value <- plot_data[[variable]]
   has_strata <- length(stratifications) > 0
   if (has_strata) {
-    plot_data$strat_group <- do.call(paste, c(lapply(plot_data[stratifications], as.character),
-                                              sep = " | "))
+    lab <- function(df) do.call(paste, c(lapply(df, as.character), sep = " | "))
+    keys <- unique(plot_data[stratifications])
+    keys <- keys[do.call(order, unname(as.list(keys))), , drop = FALSE]
+    # panels follow the order of the stratification variables (factor levels)
+    plot_data$strat_group <- factor(lab(plot_data[stratifications]), levels = unique(lab(keys)))
   }
 
   if (plot_type == "density") {

@@ -76,6 +76,13 @@ NULL
   list(keys = keys, rows = unname(rows))
 }
 
+# readable label of group i (factor labels, not codes; NA as "NA")
+.group_label <- function(keys, i, sep = "_") {
+  paste(vapply(keys[i, , drop = FALSE], function(z) {
+    if (is.na(z)) "NA" else as.character(z)
+  }, ""), collapse = sep)
+}
+
 # Proportional allocation of `total` samples among groups of size `sizes`
 # (largest remainder method, at least one sample per group when possible).
 .alloc_proportional <- function(sizes, total) {

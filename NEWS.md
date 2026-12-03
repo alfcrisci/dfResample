@@ -23,6 +23,9 @@
   `print()` and `summary()` methods.
 * `visualizza_distribuzioni()` density plots failed to draw when a group had
   a single value.
+* Group labels used factor codes instead of labels (names of the fitted
+  parameters, messages); facets of `visualizza_distribuzioni()` now follow
+  the order of the factor levels.
 * Non-ASCII characters in the R code; maintainer e-mail.
 
 ## New: Bayesian options
@@ -40,7 +43,8 @@
   DerSimonian-Laird + inverse-gamma prior on variances, closed form) or
   `engine = "stan"` (full model via cmdstanr or rstan, normal or Student t
   likelihood with optional estimation of the degrees of freedom).
-* Vignette "Ricampionamento bayesiano con dfResample".
+* Vignettes "Ricampionamento bayesiano con dfResample" and "Esempio
+  applicato: ozono a New York (airquality)".
 
 ## New
 

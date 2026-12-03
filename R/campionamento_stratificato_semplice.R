@@ -75,7 +75,7 @@ campionamento_stratificato_semplice <- function(data,
   for (i in seq_along(gr$rows)) {
     rows <- gr$rows[[i]]
     if (length(rows) < min_group_size) {
-      msg <- paste0("Gruppo ", paste(unlist(gr$keys[i, ]), collapse = "/"), " con solo ",
+      msg <- paste0("Gruppo ", .group_label(gr$keys, i, "/"), " con solo ",
                     length(rows), " osservazioni (minimo richiesto: ", min_group_size, ")")
       if (ignore_small_groups) { warning(msg, ". Saltato.", call. = FALSE); next }
       stop(msg, ".", call. = FALSE)

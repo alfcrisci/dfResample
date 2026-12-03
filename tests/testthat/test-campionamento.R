@@ -112,3 +112,11 @@ test_that("density plot can be drawn when some groups have one value", {
   f <- tempfile(fileext = ".png"); grDevices::png(f)
   expect_no_error(print(p)); grDevices::dev.off()
 })
+
+test_that("group labels use factor levels, not codes", {
+  aq <- airquality
+  aq$mese <- factor(month.abb[aq$Month], levels = month.abb[5:9])
+  r <- campionamento_avanzato(aq, "Temp", "mese", return_fits = TRUE, seed = 1)
+  expect_equal(names(r$fits), month.abb[5:9])
+  expect_equal(levels(r$samples$mese), month.abb[5:9])
+})

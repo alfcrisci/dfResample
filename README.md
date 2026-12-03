@@ -53,7 +53,10 @@ campionamento_gerarchico(mtcars, "mpg", c("cyl", "am"))                 # empiri
 campionamento_gerarchico(mtcars, "mpg", c("cyl", "am"), engine = "stan") # needs cmdstanr or rstan
 ```
 
-See `vignette("bayesiano", package = "dfResample")`.
+See `vignette("bayesiano", package = "dfResample")` and, for an applied
+example on real data (ozone in New York, `airquality`: exceedance
+probabilities by month and hot days, synthetic data that keep the
+ozone-temperature-wind relations), `vignette("esempio-airquality", package = "dfResample")`.
 
 ## Authors
 

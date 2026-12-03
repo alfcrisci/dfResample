@@ -97,7 +97,7 @@ campionamento_avanzato <- function(data,
   fits_list <- list()
   heavy <- character(0)
   for (i in seq_along(gr$rows)) {
-    group_id <- paste(unlist(gr$keys[i, ]), collapse = "_")
+    group_id <- .group_label(gr$keys, i, "_")
     samples <- as.data.frame(matrix(NA_real_, n, length(target_variables),
                                     dimnames = list(NULL, target_variables)))
     group_fits <- list()
