@@ -21,6 +21,9 @@
 #' @param proportional Logical indicating whether to use proportional sampling:
 #'   the total `n_per_group * number of groups` is shared among groups in
 #'   proportion to their size (largest remainder method). Default is FALSE.
+#' @param bayesian If `TRUE`, Bayesian bootstrap (Rubin 1981): for every
+#'   group one vector of Dirichlet(1, ..., 1) weights is drawn and rows are
+#'   sampled with those probabilities. Implies sampling with replacement.
 #'
 #' @return A data frame with the resampled values, stratified by the specified
 #'   variables. The result contains the stratification columns and the resampled
@@ -55,7 +58,8 @@ campionamento_stratificato_semplice <- function(data,
                                                 replace = TRUE,
                                                 ignore_small_groups = TRUE,
                                                 min_group_size = 2,
-                                                proportional = FALSE) {
+                                                proportional = FALSE,
+                                                bayesian = FALSE) {
   .validate_inputs(data, stratifications = stratifications, n_per_group = n_per_group)
   if (!is.null(seed)) set.seed(seed)
   if (is.null(variables)) variables <- .numeric_vars(data, stratifications)
@@ -76,11 +80,12 @@ campionamento_stratificato_semplice <- function(data,
       if (ignore_small_groups) { warning(msg, ". Saltato.", call. = FALSE); next }
       stop(msg, ".", call. = FALSE)
     }
-    if (!replace && sizes[i] > length(rows)) {
+    if (!replace && !bayesian && sizes[i] > length(rows)) {
       stop("Senza reinserimento non si possono estrarre ", sizes[i], " righe da un gruppo di ",
            length(rows), ".", call. = FALSE)
     }
-    idx <- rows[sample.int(length(rows), sizes[i], replace = replace)]
+    idx <- if (bayesian) rows[.bayes_boot_index(length(rows), sizes[i])] else
+      rows[sample.int(length(rows), sizes[i], replace = replace)]
     out[[i]] <- cbind(gr$keys[rep(i, sizes[i]), , drop = FALSE],
                       data[idx, variables, drop = FALSE])
   }
@@ -91,7 +96,8 @@ campionamento_stratificato_semplice <- function(data,
   }
   rownames(data_boot) <- NULL
   attr(data_boot, "sampling_info") <- list(
-    variables = variables, stratifications = stratifications, method = "bootstrap",
+    variables = variables, stratifications = stratifications,
+    method = if (bayesian) "bayesian bootstrap" else "bootstrap",
     n_per_group = n_per_group, replace = replace,
     ignore_small_groups = ignore_small_groups, min_group_size = min_group_size,
     proportional = proportional, seed = seed, timestamp = Sys.time())

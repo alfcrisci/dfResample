@@ -19,6 +19,7 @@ variables, maximum-likelihood fitting and bootstrap.
   \item \code{\link{campionamento_avanzato}}: moments, maximum likelihood or bootstrap
   \item \code{\link{campionamento_stratificato_semplice}}, \code{\link{bootstrap_stratificato}}: stratified bootstrap of rows
   \item \code{\link{visualizza_distribuzioni}}: original vs resampled distributions
+  \item \code{\link{campionamento_gerarchico}}: hierarchical Bayesian resampling (empirical Bayes or Stan)
   \item \code{\link{diagnose_sampling_issues}}: groups that cannot be resampled well
 }
 }

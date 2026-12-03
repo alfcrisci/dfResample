@@ -28,7 +28,8 @@ default all numeric variables except the stratification ones.}
 
 \item{distribution}{One of `"normal"`, `"t-student"`, `"uniform"`.}
 
-\item{method}{One of `"moment"` (default), `"parametric"`, `"bootstrap"`.}
+\item{method}{One of `"moment"` (default), `"parametric"`, `"bootstrap"`,
+`"bayes"`, `"bayesian_bootstrap"`.}
 
 \item{n_per_group}{Number of values drawn per group (default 20).}
 
@@ -64,6 +65,17 @@ variable by variable, with three methods:
     method of moments is used with a warning.}
   \item{`"bootstrap"`}{resampling of the observed values with
     replacement (`distribution` is ignored).}
+  \item{`"bayes"`}{posterior predictive distribution under the Jeffreys
+    prior, which includes the uncertainty on the parameters (wider in
+    small groups). Normal: Student t with n - 1 degrees of freedom,
+    location the group mean, scale `sd * sqrt(1 + 1/n)`. Student t:
+    mean and standard deviation drawn from their normal-Jeffreys posterior,
+    then a t with `df` degrees of freedom (approximation; see
+    [campionamento_gerarchico()] with `engine = "stan"` for the exact
+    model). Uniform: prior proportional to 1 / (max - min), closed-form
+    posterior of the range. Needs at least 2 values per group.}
+  \item{`"bayesian_bootstrap"`}{Bayesian bootstrap (Rubin 1981): observed
+    values resampled with Dirichlet(1, ..., 1) weights.}
 }
 }
 \examples{
@@ -72,4 +84,8 @@ res <- campionamento_avanzato(mtcars, c("mpg", "hp"), "cyl",
                               method = "parametric", return_fits = TRUE,
                               seed = 1)
 res$fits[["4"]]$mpg
+# posterior predictive: wider spread in the small groups
+b <- campionamento_avanzato(mtcars, "mpg", c("cyl", "am"), method = "bayes",
+                            n_per_group = 500, seed = 1)
+tapply(b$mpg, paste(b$cyl, b$am), sd)
 }

@@ -12,7 +12,8 @@ campionamento_multivariato(
   preserve_correlation = TRUE,
   seed = NULL,
   min_group_size = 2,
-  df = 5
+  df = 5,
+  bayes = FALSE
 )
 }
 \arguments{
@@ -33,6 +34,13 @@ numeric variables (default `TRUE`).}
 sample a variable in a group (default 2); otherwise `NA`.}
 
 \item{df}{Degrees of freedom of the Student t (default 5).}
+
+\item{bayes}{If `TRUE` (normal distribution with `preserve_correlation`)
+rows are drawn from the multivariate posterior predictive under the
+Jeffreys prior: a multivariate t with n - p degrees of freedom and scale
+`S (n + 1) / (n (n - p))` (S = scatter matrix), which includes the
+uncertainty on the mean vector and covariance matrix. Groups need more
+complete rows than variables.}
 }
 \value{
 A data frame with the numeric variables and the stratification

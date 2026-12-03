@@ -13,7 +13,8 @@ campionamento_stratificato_semplice(
   replace = TRUE,
   ignore_small_groups = TRUE,
   min_group_size = 2,
-  proportional = FALSE
+  proportional = FALSE,
+  bayesian = FALSE
 )
 }
 \arguments{
@@ -42,6 +43,10 @@ to perform resampling. Default is 2.}
 \item{proportional}{Logical indicating whether to use proportional sampling:
 the total `n_per_group * number of groups` is shared among groups in
 proportion to their size (largest remainder method). Default is FALSE.}
+
+\item{bayesian}{If `TRUE`, Bayesian bootstrap (Rubin 1981): for every
+group one vector of Dirichlet(1, ..., 1) weights is drawn and rows are
+sampled with those probabilities. Implies sampling with replacement.}
 }
 \value{
 A data frame with the resampled values, stratified by the specified

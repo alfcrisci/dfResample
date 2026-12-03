@@ -13,6 +13,17 @@
 #'     method of moments is used with a warning.}
 #'   \item{`"bootstrap"`}{resampling of the observed values with
 #'     replacement (`distribution` is ignored).}
+#'   \item{`"bayes"`}{posterior predictive distribution under the Jeffreys
+#'     prior, which includes the uncertainty on the parameters (wider in
+#'     small groups). Normal: Student t with n - 1 degrees of freedom,
+#'     location the group mean, scale `sd * sqrt(1 + 1/n)`. Student t:
+#'     mean and standard deviation drawn from their normal-Jeffreys posterior,
+#'     then a t with `df` degrees of freedom (approximation; see
+#'     [campionamento_gerarchico()] with `engine = "stan"` for the exact
+#'     model). Uniform: prior proportional to 1 / (max - min), closed-form
+#'     posterior of the range. Needs at least 2 values per group.}
+#'   \item{`"bayesian_bootstrap"`}{Bayesian bootstrap (Rubin 1981): observed
+#'     values resampled with Dirichlet(1, ..., 1) weights.}
 #' }
 #'
 #' @param data A data frame.
@@ -20,7 +31,8 @@
 #'   default all numeric variables except the stratification ones.
 #' @param stratifications Character vector of column names defining the groups.
 #' @param distribution One of `"normal"`, `"t-student"`, `"uniform"`.
-#' @param method One of `"moment"` (default), `"parametric"`, `"bootstrap"`.
+#' @param method One of `"moment"` (default), `"parametric"`, `"bootstrap"`,
+#'   `"bayes"`, `"bayesian_bootstrap"`.
 #' @param n_per_group Number of values drawn per group (default 20).
 #' @param seed Random seed (default `NULL`).
 #' @param return_fits If `TRUE` returns a list with the samples and the
@@ -39,6 +51,10 @@
 #'                               method = "parametric", return_fits = TRUE,
 #'                               seed = 1)
 #' res$fits[["4"]]$mpg
+#' # posterior predictive: wider spread in the small groups
+#' b <- campionamento_avanzato(mtcars, "mpg", c("cyl", "am"), method = "bayes",
+#'                             n_per_group = 500, seed = 1)
+#' tapply(b$mpg, paste(b$cyl, b$am), sd)
 #' @export
 campionamento_avanzato <- function(data,
                                    target_variables = NULL,
@@ -52,7 +68,9 @@ campionamento_avanzato <- function(data,
                                    handle_small_groups = "skip",
                                    df = 5) {
   .validate_inputs(data, NULL, stratifications, distribution, n_per_group)
-  .check_choice(method, c("parametric", "moment", "bootstrap"), "method")
+  .check_choice(method, c("parametric", "moment", "bootstrap", "bayes",
+                         "bayesian_bootstrap"), "method")
+  if (method == "bayes") min_group_size <- max(min_group_size, 2)
   .check_choice(handle_small_groups, c("skip", "pool", "global"), "handle_small_groups")
   if (!is.null(seed)) set.seed(seed)
   if (is.null(target_variables)) target_variables <- .numeric_vars(data, stratifications)
@@ -63,16 +81,21 @@ campionamento_avanzato <- function(data,
     switch(method,
            moment = .moment_params(x, distribution, df),
            parametric = .mle_params(x, distribution, df),
-           bootstrap = NULL)
+           bayes = .bayes_params(x, distribution, df),
+           NULL)
   }
   draw_fun <- function(x, par) {
-    if (method == "bootstrap") x[sample.int(length(x), n, replace = TRUE)] else
-      .draw(n, distribution, par)
+    switch(method,
+           bootstrap = x[sample.int(length(x), n, replace = TRUE)],
+           bayesian_bootstrap = x[.bayes_boot_index(length(x), n)],
+           bayes = .bayes_draw(n, par),
+           .draw(n, distribution, par))
   }
 
   gr <- .make_groups(data, stratifications)
   result_list <- vector("list", length(gr$rows))
   fits_list <- list()
+  heavy <- character(0)
   for (i in seq_along(gr$rows)) {
     group_id <- paste(unlist(gr$keys[i, ]), collapse = "_")
     samples <- as.data.frame(matrix(NA_real_, n, length(target_variables),
@@ -87,11 +110,20 @@ campionamento_avanzato <- function(data,
         if (length(x) < min_group_size) next
       }
       par <- fit_fun(x)
+      if (method == "bayes" && distribution != "uniform" && length(x) <= 3) {
+        heavy <- c(heavy, paste0(group_id, ":", var))
+      }
       samples[[var]] <- draw_fun(x, par)
       group_fits[[var]] <- par
     }
     result_list[[i]] <- cbind(samples, gr$keys[rep(i, n), , drop = FALSE])
     if (return_fits && length(group_fits)) fits_list[[group_id]] <- group_fits
+  }
+  if (length(heavy)) {
+    warning("Gruppi con 2-3 valori (", paste(heavy, collapse = ", "), "): la predittiva ",
+            "a posteriori ha varianza infinita (t con 1-2 gradi di liberta'). ",
+            "Valuta campionamento_gerarchico() per prendere informazione dagli altri gruppi.",
+            call. = FALSE)
   }
   result <- do.call(rbind, result_list)
   rownames(result) <- NULL

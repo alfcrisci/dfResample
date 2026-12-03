@@ -25,6 +25,23 @@
   a single value.
 * Non-ASCII characters in the R code; maintainer e-mail.
 
+## New: Bayesian options
+
+* `campionamento_avanzato(method = "bayes")`: posterior predictive under the
+  Jeffreys prior (normal: Student t with n - 1 df and scale
+  `sd * sqrt(1 + 1/n)`; uniform: closed-form posterior of the range; t: mean
+  and sd from their posterior), warning for groups with 2-3 values.
+* `campionamento_multivariato(bayes = TRUE)`: multivariate t posterior
+  predictive (normal-Jeffreys), keeping correlations.
+* Bayesian bootstrap (Rubin 1981): `campionamento_stratificato_semplice(bayesian = TRUE)`
+  and `campionamento_avanzato(method = "bayesian_bootstrap")`.
+* `campionamento_gerarchico()`: hierarchical partial pooling of group means
+  and standard deviations, with `engine = "eb"` (empirical Bayes,
+  DerSimonian-Laird + inverse-gamma prior on variances, closed form) or
+  `engine = "stan"` (full model via cmdstanr or rstan, normal or Student t
+  likelihood with optional estimation of the degrees of freedom).
+* Vignette "Ricampionamento bayesiano con dfResample".
+
 ## New
 
 * `campionamento_multivariato()` keeps correlations also for the Student t

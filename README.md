@@ -2,8 +2,10 @@
 
 Stratified resampling for data frames in R: for every group defined by one
 or more stratification variables, new values are drawn from a normal,
-Student t or uniform distribution (parameters by moments or maximum
-likelihood), or by bootstrap of the observed rows. Multivariate sampling can
+Student t or uniform distribution (parameters by moments, maximum
+likelihood or Bayesian posterior predictive), by bootstrap or Bayesian
+bootstrap of the observed rows, or from a hierarchical model that pools
+information across groups. Multivariate sampling can
 keep the correlation between variables.
 
 ## Installation
@@ -21,6 +23,7 @@ remotes::install_github("alfcrisci/dfResample", build_vignettes = TRUE)
 | `campionamento_multivariato()` | all numeric variables, keeping correlations (multivariate normal, multivariate t, Gaussian copula for the uniform) |
 | `campionamento_avanzato()` | several variables, method of moments, maximum likelihood (`MASS::fitdistr`) or bootstrap; returns the fitted parameters |
 | `campionamento_stratificato_semplice()`, `bootstrap_stratificato()` | stratified bootstrap of rows |
+| `campionamento_gerarchico()` | hierarchical Bayesian resampling: partial pooling across groups, empirical Bayes (fast) or Stan |
 | `diagnose_sampling_issues()` | groups too small, with zero variance or only missing values |
 | `visualizza_distribuzioni()` | original vs resampled distributions by group (density, histogram, boxplot) |
 
@@ -37,6 +40,20 @@ visualizza_distribuzioni(mtcars, res, "mpg", scales = "free_y")
 mv <- campionamento_multivariato(mtcars[, c("mpg", "hp", "wt", "am")], "am",
                                  n_per_group = 100, seed = 1)
 ```
+
+## Bayesian resampling
+
+```r
+# posterior predictive (Jeffreys prior): wider spread in small groups
+campionamento_avanzato(mtcars, "mpg", c("cyl", "am"), method = "bayes")
+# Bayesian bootstrap
+campionamento_stratificato_semplice(mtcars, "mpg", "cyl", bayesian = TRUE)
+# hierarchical model: small groups borrow strength from the others
+campionamento_gerarchico(mtcars, "mpg", c("cyl", "am"))                 # empirical Bayes
+campionamento_gerarchico(mtcars, "mpg", c("cyl", "am"), engine = "stan") # needs cmdstanr or rstan
+```
+
+See `vignette("bayesiano", package = "dfResample")`.
 
 ## Authors
 

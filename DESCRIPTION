@@ -11,7 +11,9 @@ Description: Provides stratified resampling methods for data frames with
     uniform), estimated by the method of moments or by maximum likelihood.
     Includes multivariate sampling that preserves correlations (multivariate
     normal, multivariate t, Gaussian copula), stratified bootstrap and
-    diagnostics of groups too small to be resampled.
+    diagnostics of groups too small to be resampled. Bayesian options:
+    posterior predictive sampling, Bayesian bootstrap and hierarchical
+    partial pooling across strata (empirical Bayes or a full model in Stan).
 URL: https://github.com/alfcrisci/dfResample
 BugReports: https://github.com/alfcrisci/dfResample/issues
 License: GPL-3
@@ -24,10 +26,13 @@ Imports:
     stats,
     utils
 Suggests:
+    cmdstanr,
     dplyr,
+    rstan,
     testthat (>= 3.0.0),
     knitr,
     rmarkdown,
     covr
 VignetteBuilder: knitr
+Additional_repositories: https://stan-dev.r-universe.dev
 Config/testthat/edition: 3

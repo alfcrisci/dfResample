@@ -1,0 +1,111 @@
+---
+title: "Ricampionamento bayesiano con dfResample"
+author: "Alfonso Crisci, Stefania Truschi"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Ricampionamento bayesiano con dfResample}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4)
+library(dfResample)
+```
+
+I metodi classici del pacchetto (`"moment"`, `"parametric"`) stimano i
+parametri di ogni gruppo e poi li trattano come noti. In termini bayesiani
+estraggono dalla predittiva con i parametri fissati alla stima puntuale: il
+risultato è troppo concentrato nei gruppi piccoli. Le opzioni bayesiane
+includono anche l'incertezza sui parametri.
+
+| Approccio | Funzione | Quando |
+|---|---|---|
+| Predittiva a posteriori per gruppo (forma chiusa) | `campionamento_avanzato(method = "bayes")`, `campionamento_multivariato(bayes = TRUE)` | gruppi indipendenti, almeno 4 valori per gruppo |
+| Bootstrap bayesiano (Rubin 1981) | `campionamento_stratificato_semplice(bayesian = TRUE)`, `campionamento_avanzato(method = "bayesian_bootstrap")` | senza ipotesi sulla distribuzione |
+| Modello gerarchico, Bayes empirico | `campionamento_gerarchico(engine = "eb")` | gruppi piccoli o molto diversi per numerosità; veloce |
+| Modello gerarchico completo in Stan | `campionamento_gerarchico(engine = "stan")` | come sopra, con l'incertezza sugli iperparametri; t con gradi di libertà stimati |
+
+## 1. Predittiva a posteriori
+
+Con il prior di Jeffreys su media e varianza di una normale, un nuovo valore
+del gruppo segue una t di Student con n − 1 gradi di libertà, centrata sulla
+media e con scala s·√(1 + 1/n). La dispersione cresce quanto più il gruppo è
+piccolo:
+
+```{r}
+set.seed(1)
+d <- data.frame(g = rep(c("piccolo", "grande"), c(6, 60)),
+                x = c(rnorm(6, 20, 3), rnorm(60, 20, 3)))
+plug <- campionamento_avanzato(d, "x", "g", method = "moment", n_per_group = 20000, seed = 1)
+bay  <- campionamento_avanzato(d, "x", "g", method = "bayes",  n_per_group = 20000, seed = 1)
+data.frame(osservata = tapply(d$x, d$g, sd),
+           plug_in = tapply(plug$x, plug$g, sd),
+           bayes = tapply(bay$x, bay$g, sd))
+```
+
+Con 2 o 3 valori la predittiva ha varianza infinita (t con 1 o 2 gradi di
+libertà): la funzione lo segnala, e in quel caso conviene il modello
+gerarchico. Nel caso multivariato (`bayes = TRUE`) la predittiva è una t
+multivariata che conserva le correlazioni.
+
+## 2. Bootstrap bayesiano
+
+Invece di pesi uguali, a ogni chiamata ogni riga del gruppo riceve un peso
+estratto da una Dirichlet(1, …, 1): è un'estrazione dalla distribuzione a
+posteriori non parametrica dei dati.
+
+```{r}
+bb <- campionamento_stratificato_semplice(mtcars, c("mpg", "hp"), "cyl",
+                                          n_per_group = 10, bayesian = TRUE, seed = 1)
+head(bb)
+```
+
+## 3. Modello gerarchico: prendere informazione dagli altri gruppi
+
+Le medie e le deviazioni standard dei gruppi sono "tirate" verso quelle
+comuni, tanto più quanto il gruppo è piccolo. Un gruppo con un solo valore
+viene ricampionato con una dispersione presa in prestito dagli altri,
+invece di essere scartato.
+
+```{r}
+set.seed(2)
+d <- data.frame(g = rep(c("A", "B", "C", "D", "E"), c(40, 25, 10, 3, 1)),
+                x = c(rnorm(40, 10, 2), rnorm(25, 11, 2), rnorm(10, 12, 2),
+                      c(17, 18, 16), 4))
+eb <- campionamento_gerarchico(d, "x", "g", n_per_group = 5000, seed = 1)
+attr(eb, "sampling_info")$groups
+attr(eb, "sampling_info")$hyper[c("mu", "tau")]
+```
+
+```{r}
+visualizza_distribuzioni(d, eb, "x", scales = "free_y")
+```
+
+### Versione Stan
+
+Il modello completo stima congiuntamente medie, deviazioni standard e
+iperparametri, con prior debolmente informativi sulla scala standardizzata;
+con `likelihood = "t-student"` e `df = NULL` stima anche i gradi di libertà.
+Richiede cmdstanr (con CmdStan) oppure rstan; la prima compilazione richiede
+circa un minuto, le chiamate successive nella stessa sessione pochi secondi.
+
+```{r, eval = FALSE}
+st <- campionamento_gerarchico(d, "x", "g", engine = "stan",
+                               likelihood = "t-student", df = NULL,
+                               n_per_group = 5000, seed = 1, return_fit = TRUE)
+attr(st, "sampling_info")$groups
+fit <- attr(st, "sampling_info")$fit   # oggetto CmdStanMCMC o stanfit
+```
+
+Il Bayes empirico ignora l'incertezza sugli iperparametri: con pochi gruppi
+la dispersione dei gruppi piccoli risulta un po' sottostimata rispetto a
+Stan.
+
+## Riferimenti
+
+* Rubin D.B. (1981) The Bayesian bootstrap. *Ann. Statist.* 9, 130-134.
+* DerSimonian R., Laird N. (1986) Meta-analysis in clinical trials.
+  *Control. Clin. Trials* 7, 177-188.
+* Gelman A. et al. (2013) *Bayesian Data Analysis*, 3rd ed. CRC Press.

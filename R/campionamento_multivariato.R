@@ -26,6 +26,12 @@
 #' @param min_group_size Minimum number of non-missing values needed to
 #'   sample a variable in a group (default 2); otherwise `NA`.
 #' @param df Degrees of freedom of the Student t (default 5).
+#' @param bayes If `TRUE` (normal distribution with `preserve_correlation`)
+#'   rows are drawn from the multivariate posterior predictive under the
+#'   Jeffreys prior: a multivariate t with n - p degrees of freedom and scale
+#'   `S (n + 1) / (n (n - p))` (S = scatter matrix), which includes the
+#'   uncertainty on the mean vector and covariance matrix. Groups need more
+#'   complete rows than variables.
 #' @return A data frame with the numeric variables and the stratification
 #'   columns; attribute `sampling_info`.
 #' @examples
@@ -41,8 +47,13 @@ campionamento_multivariato <- function(data,
                                        preserve_correlation = TRUE,
                                        seed = NULL,
                                        min_group_size = 2,
-                                       df = 5) {
+                                       df = 5,
+                                       bayes = FALSE) {
   .validate_inputs(data, NULL, stratifications, distribution, n_per_group)
+  if (bayes && distribution != "normal") {
+    stop("bayes = TRUE e' disponibile per distribution = 'normal'; per le altre usa ",
+         "campionamento_avanzato(method = 'bayes').", call. = FALSE)
+  }
   if (!is.null(seed)) set.seed(seed)
   numeric_vars <- .numeric_vars(data, stratifications)
   if (length(numeric_vars) == 0) stop("Nessuna variabile numerica trovata.", call. = FALSE)
@@ -56,13 +67,16 @@ campionamento_multivariato <- function(data,
     cc <- X[stats::complete.cases(X), , drop = FALSE]
     joint <- preserve_correlation && nrow(cc) >= max(min_group_size, nv + 1)
     S <- matrix(NA_real_, n, nv)
-    if (joint) {
+    if (joint && bayes && nrow(cc) > nv) {
+      S <- .bayes_draw_mvn(cc, n)
+    } else if (joint) {
       S <- .draw_joint(cc, n, distribution, df)
     } else {
       for (j in seq_len(nv)) {
         x <- X[, j][!is.na(X[, j])]
         if (length(x) < min_group_size) next
-        S[, j] <- .draw(n, distribution, .moment_params(x, distribution, df))
+        S[, j] <- if (bayes) .bayes_draw(n, .bayes_params(x, distribution, df)) else
+          .draw(n, distribution, .moment_params(x, distribution, df))
       }
     }
     res <- as.data.frame(S)
@@ -75,7 +89,7 @@ campionamento_multivariato <- function(data,
     stratifications = stratifications, distribution = distribution,
     n_per_group = n_per_group, preserve_correlation = preserve_correlation,
     numeric_variables = numeric_vars, min_group_size = min_group_size,
-    df = df, seed = seed, timestamp = Sys.time())
+    df = df, bayes = bayes, seed = seed, timestamp = Sys.time())
   result
 }
 
